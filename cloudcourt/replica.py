@@ -10,12 +10,14 @@ def handle(db,x):
     op=x['op']
     if op=='register':
         v=one(db,'SELECT * FROM volumes WHERE id=?',(x['volume'],))
-        if not v or v['status']!='active':return {'decision':'replica_denied'}
+        duplicate=one(db,'SELECT 1 FROM replicas WHERE volume=? AND cluster=?',(x['volume'],x['cluster']))
+        if not v or v['status']!='active' or duplicate:return {'decision':'replica_denied'}
         db.execute('INSERT INTO replicas VALUES(?,?,?,?,?,?)',(x['id'],x['volume'],x['cluster'],0,0,'active'))
         return {'decision':'replica_registered'}
     if op=='segment':
         r=one(db,'SELECT * FROM replicas WHERE id=?',(x['replica'],));v=one(db,'SELECT * FROM volumes WHERE id=?',(r['volume'],)) if r else None
-        if not r or r['status']!='active' or not v or x['epoch']!=v['current_epoch'] or x['first']<=0 or x['last']<x['first']:
+        active=one(db,"SELECT 1 FROM writer_leases l JOIN write_epochs e ON e.id=l.epoch_id WHERE e.volume=? AND e.epoch=? AND l.status='active'",(r['volume'],x['epoch'])) if r else None
+        if not r or r['status']!='active' or not v or not active or x['epoch']!=v['current_epoch'] or x['first']<=0 or x['last']<x['first']:
             return {'decision':'segment_denied'}
         if x['first']!=r['watermark']+1:
             conflict=one(db,'SELECT * FROM log_ranges WHERE replica=? AND first_seq=?',(x['replica'],x['first']))
@@ -29,7 +31,8 @@ def handle(db,x):
         return {'decision':'segment_received','watermark':x['last']}
     if op=='ack':
         segment=one(db,'SELECT * FROM log_ranges WHERE id=?',(x['segment'],));r=one(db,'SELECT * FROM replicas WHERE id=?',(segment['replica'],)) if segment else None
-        if not segment or not r or segment['status']!='received' or r['status']!='active' or segment['first_seq']!=r['ack_watermark']+1 or not x.get('receipt'):
+        v=one(db,'SELECT * FROM volumes WHERE id=?',(r['volume'],)) if r else None
+        if not segment or not r or not v or segment['status']!='received' or r['status']!='active' or segment['epoch']!=v['current_epoch'] or segment['first_seq']!=r['ack_watermark']+1 or not x.get('receipt'):
             return {'decision':'ack_denied'}
         db.execute('INSERT INTO ack_receipts VALUES(?,?,?,?,?)',(x['id'],segment['id'],r['id'],x['at'],'accepted'))
         db.execute("UPDATE log_ranges SET status='acked' WHERE id=?",(segment['id'],))

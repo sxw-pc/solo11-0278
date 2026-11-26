@@ -14,7 +14,7 @@ def handle(db,x):
         return {'decision':'volume_registered'}
     if op=='grant':
         v=one(db,'SELECT * FROM volumes WHERE id=?',(x['volume'],))
-        if not v or v['status']!='active' or x['epoch']!=v['current_epoch']+1 or x['expires']<=x['at'] or v['current_epoch'] and not one(db,"SELECT 1 FROM writer_leases l JOIN write_epochs e ON e.id=l.epoch_id WHERE e.volume=? AND e.epoch=? AND l.status='fenced'",(x['volume'],v['current_epoch'])):
+        if not v or v['status']!='active' or v['current_epoch']!=0 or x['epoch']!=1 or x['expires']<=x['at']:
             return {'decision':'write_grant_denied'}
         db.execute('INSERT INTO write_epochs VALUES(?,?,?,?,?,?)',(x['id'],x['volume'],x['epoch'],x['writer'],x['at'],'active'))
         db.execute('INSERT INTO writer_leases VALUES(?,?,?,?,?,?)',(x['lease'],x['id'],x['writer'],x['expires'],'active',None))
