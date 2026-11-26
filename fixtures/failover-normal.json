@@ -1,0 +1,5 @@
+[
+ {"event_id":"f1","op":"incident","id":"incident-1","volume":"volume-a","source":"east","generation":1,"required_watermark":8},
+ {"event_id":"f2","op":"plan","id":"plan-1","incident":"incident-1","replica":"replica-west","source_lease":"lease-1"},
+ {"event_id":"f3","op":"receipt","id":"mount-1","plan":"plan-1","kind":"target_mounted","cluster":"west","at":20}
+]

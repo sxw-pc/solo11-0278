@@ -1,0 +1,4 @@
+[
+ {"subsystem":"authority","payload":{"event_id":"p1","op":"fence","lease":"lease-1","writer":"east","receipt":"hardware-fence-1"}},
+ {"subsystem":"failover","payload":{"event_id":"p2","op":"promote","plan":"plan-1","epoch_id":"epoch-2","lease_id":"lease-2","at":23,"expires":100}}
+]

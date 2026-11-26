@@ -1,0 +1,5 @@
+[
+ {"event_id":"r1","op":"register","id":"replica-west","volume":"volume-a","cluster":"west"},
+ {"event_id":"r2","op":"segment","id":"segment-1","replica":"replica-west","epoch":1,"first":1,"last":10,"digest":"digest-1"},
+ {"event_id":"r3","op":"ack","id":"ack-1","segment":"segment-1","receipt":"replica-signed-1","at":10}
+]

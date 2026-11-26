@@ -1,0 +1,4 @@
+[
+ {"event_id":"rf1","op":"segment","id":"segment-gap","replica":"replica-west","epoch":1,"first":12,"last":20,"digest":"digest-gap"},
+ {"event_id":"rf2","op":"segment","id":"segment-old","replica":"replica-west","epoch":0,"first":11,"last":20,"digest":"digest-old"}
+]

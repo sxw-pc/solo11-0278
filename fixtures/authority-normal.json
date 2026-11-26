@@ -1,0 +1,4 @@
+[
+ {"event_id":"a1","op":"volume","id":"volume-a","tenant":"tenant-a","uid":"uid-a","rpo":5},
+ {"event_id":"a2","op":"grant","id":"epoch-1","lease":"lease-1","volume":"volume-a","epoch":1,"writer":"east","at":1,"expires":100}
+]

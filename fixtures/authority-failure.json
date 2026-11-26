@@ -1,0 +1,4 @@
+[
+ {"event_id":"af1","op":"grant","id":"rogue-epoch","lease":"rogue-lease","volume":"volume-a","epoch":2,"writer":"west","at":5,"expires":100},
+ {"event_id":"af2","op":"renew","lease":"lease-1","at":101,"expires":200}
+]

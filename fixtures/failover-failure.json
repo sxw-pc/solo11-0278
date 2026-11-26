@@ -1,0 +1,4 @@
+[
+ {"event_id":"ff1","op":"promote","plan":"plan-1","epoch_id":"epoch-2-too-early","lease_id":"lease-2-too-early","at":21,"expires":100},
+ {"event_id":"ff2","op":"receipt","id":"wrong-mount","plan":"plan-1","kind":"target_mounted","cluster":"east","at":22}
+]
