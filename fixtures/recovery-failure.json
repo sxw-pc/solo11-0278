@@ -1,0 +1,6 @@
+[
+ {"event_id":"rcf1","op":"compile","label":"bad-volume","volume":"volume-z","epoch":1,"unavailable":[],"seal":"abcdef","limit":3,"fixed":false},
+ {"event_id":"rcf2","op":"compile","label":"bad-epoch","volume":"volume-a","epoch":9,"unavailable":[],"seal":"abcdef","limit":3,"fixed":false},
+ {"event_id":"rcf3","op":"compile","label":"bad-seal","volume":"volume-a","epoch":1,"unavailable":[],"seal":"abcdef!","limit":3,"fixed":false},
+ {"event_id":"rcf4","op":"open","label":"never-issued"}
+]

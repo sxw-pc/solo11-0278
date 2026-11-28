@@ -7,12 +7,12 @@ SEAL='abcdef'
 COST={'a12':1,'a36':4,'b13':2,'b46':2,'c12':2,'c34':1,'c56':1}
 
 
-def stocked(db):
+def stocked(db, volume='volume-a', epoch=1):
     items = many(db,"""SELECT g.id, r.cluster, g.first_seq, g.last_seq, g.digest
                         FROM log_ranges g JOIN replicas r ON r.id=g.replica
                         JOIN volumes v ON v.id=r.volume JOIN ack_receipts k ON k.log_range=g.id
-                        WHERE v.id='volume-a' AND g.epoch=1 AND r.status='active' AND g.status='acked'
-                        AND k.status='accepted' AND g.last_seq<=r.ack_watermark ORDER BY g.id""")
+                        WHERE v.id=? AND g.epoch=? AND r.status='active' AND g.status='acked'
+                        AND k.status='accepted' AND g.last_seq<=r.ack_watermark ORDER BY g.id""",(volume,epoch))
     return {item['id']:item for item in items}
 
 

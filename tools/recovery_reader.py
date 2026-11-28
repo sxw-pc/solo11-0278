@@ -1,36 +1,39 @@
-"""Run confirmed extents on a cold-open volume recovery reader."""
+"""Compile, issue and cold-open whole-confirmed-segment recovery orders."""
 from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import json
 
+from cloudcourt import recovery_reader
 from cloudcourt.recovery_reader import read
-from cloudcourt.retention import stocked
-from cloudcourt.store import connect, tx
+from cloudcourt.retention import SEAL, stocked
+from cloudcourt.store import connect, one, replay, tx
 from tools.retained_chain import prep
 
-
-FAST=('a12','c34','c56')
-LOCKED=('c12','c34','c56')
+VOLUME='volume-a'
+EPOCH=1
 UNAVAILABLE=('b',)
 
 
-def stamp(db, label, path, limit, fixed):
-    result=read(db,path,unavailable=UNAVAILABLE,limit=limit,fixed=fixed)
-    if result['status']=='sealed':
-        with tx(db):
-            db.execute('INSERT INTO orders VALUES (?,?,?,?)',(label,json.dumps(path),limit,fixed))
-    return result
+def compile_order(db, label, limit, fixed):
+    return recovery_reader.run(db,dict(event_id=f'compile-{label}',op='compile',label=label,
+                                       volume=VOLUME,epoch=EPOCH,unavailable=list(UNAVAILABLE),
+                                       seal=SEAL,limit=limit,fixed=fixed))
 
 
 def one_carrier(db):
     items=stocked(db)
+    uid=one(db,'SELECT uid FROM volumes WHERE id=?',(VOLUME,))['uid']
     candidates={}
     for carrier in ('a','c'):
         path=tuple(k for k,item in items.items() if item['cluster']==carrier)
-        result=stamp(db,'ordinary',path,3,False)
+        result=read(db,path,unavailable=UNAVAILABLE,limit=3,fixed=False)
         candidates[carrier]=result
         if result['status']=='sealed':
+            with tx(db):
+                db.execute('INSERT INTO recovery_orders VALUES (?,?,?,?,?,?,?,?,?,?)',
+                           ('ordinary',VOLUME,uid,EPOCH,json.dumps(list(UNAVAILABLE)),SEAL,
+                            json.dumps(path),3,0,json.dumps(result['trace'])))
             break
     return {'status':'stamped' if any(x['status']=='sealed' for x in candidates.values()) else 'no-order',
             'read':candidates}
@@ -40,16 +43,21 @@ def run(root):
     data=root/'unit.sqlite'
     with closing(connect(data)) as db:
         prep(db)
-        db.execute('CREATE TABLE orders (label TEXT PRIMARY KEY, plan TEXT, ticks INTEGER, fixed INTEGER)')
-        out={'fast':stamp(db,'fast',FAST,3,False),'locked':stamp(db,'locked',LOCKED,4,True),
-             'ordinary':one_carrier(db),'wrong_reader':read(db,FAST,unavailable=UNAVAILABLE,limit=4,fixed=True)}
+        out={'fast':compile_order(db,'fast',3,False),
+             'locked':compile_order(db,'locked',4,True),
+             'ordinary':one_carrier(db)}
+        plan=json.loads(one(db,"SELECT plan FROM recovery_orders WHERE label='fast'")['plan'])
+        out['wrong_reader']=read(db,plan,unavailable=UNAVAILABLE,limit=4,fixed=True)
     with closing(connect(data)) as db:
-        out['cold']={label:read(db,json.loads(plan),unavailable=UNAVAILABLE,limit=ticks,fixed=fixed)
-                     for label,plan,ticks,fixed in db.execute('SELECT * FROM orders ORDER BY label')}
+        out['cold']={row['label']:recovery_reader.run(db,dict(event_id=f"open-{row['label']}",op='open',label=row['label']))
+                     for row in db.execute('SELECT label FROM recovery_orders ORDER BY label')}
+    out['replay']=replay(data)
     with closing(connect(root/'withhold.sqlite')) as db:
         receipts=prep(db,True)
         out['withheld']={key:receipts[key] for key in ('c34','c56')}
-        out['changed']=read(db,FAST,unavailable=UNAVAILABLE,limit=3,fixed=False)
+        out['changed']=read(db,plan,unavailable=UNAVAILABLE,limit=3,fixed=False)
+        out['reissue']=compile_order(db,'fast',3,False)
+        out['withheld_issued']=one(db,'SELECT COUNT(*) AS n FROM recovery_orders')['n']
     return out
 
 
